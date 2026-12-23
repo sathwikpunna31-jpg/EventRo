@@ -30,7 +30,7 @@ const registerUser = async (req, res) => {
                 name: collegeName,
                 domain: domain,
                 adminEmail: role === 'collegeAdmin' ? email : 'pending@admin.com',
-                verifiedStatus: role === 'collegeAdmin' ? 'verified' : 'pending' // Admins verify immediately for now
+                verifiedStatus: 'pending' // All new colleges require Super Admin approval
             });
         } else {
             // --- NEW B2B SECURITY: Domain Verification ---
@@ -56,7 +56,7 @@ const registerUser = async (req, res) => {
         });
 
         if (user) {
-            res.status(201).json({
+            const responseData = {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
@@ -65,6 +65,17 @@ const registerUser = async (req, res) => {
                 savedEvents: user.savedEvents,
                 college: collegeDoc, // Return the whole college object to the frontend
                 isApproved: user.isApproved,
+            };
+
+            if (!user.isApproved) {
+                return res.status(201).json({
+                    ...responseData,
+                    message: 'Account created! Your account is pending approval by the Super Admin.',
+                });
+            }
+
+            res.status(201).json({
+                ...responseData,
                 token: generateToken(user._id),
             });
         } else {
@@ -184,7 +195,7 @@ const uploadProfilePicture = async (req, res) => {
         const user = await User.findById(req.user._id);
         if (user) {
             if (req.file) {
-                user.profilePicture = `/uploads/${req.file.filename}`;
+                user.profilePicture = req.file.path;
                 const updatedUser = await user.save();
                 res.json({
                     _id: updatedUser._id, name: updatedUser.name, email: updatedUser.email, role: updatedUser.role,

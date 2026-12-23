@@ -49,6 +49,11 @@ function LoginPage() {
 
       try {
         const { data } = await axios.post(`${API_BASE_URL}/api/users/register`, payload);
+        if (data.isApproved === false || !data.token) {
+          toast.info(data.message || 'Account created! Please wait for Super Admin approval before logging in.');
+          toggleForm();
+          return;
+        }
         login(data);
         toast.success(`Welcome, ${data.name.split(' ')[0]}! Account created.`);
         navigate('/');
