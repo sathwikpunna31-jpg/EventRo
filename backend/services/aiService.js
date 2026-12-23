@@ -1,6 +1,6 @@
 const { GoogleGenAI } = require('@google/genai');
 
-const CANDIDATE_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash'];
+const CANDIDATE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 
 // Helper to get GoogleGenAI client if API key is configured
@@ -16,14 +16,17 @@ const getAIClient = () => {
 const generateWithFallback = async (ai, config) => {
     let lastError = null;
     for (const model of CANDIDATE_MODELS) {
+        const startedAt = Date.now();
         try {
-            return await ai.models.generateContent({
+            const response = await ai.models.generateContent({
                 ...config,
                 model,
             });
+            console.log(`[AI Service] Model ${model} succeeded in ${Date.now() - startedAt}ms`);
+            return response;
         } catch (err) {
             lastError = err;
-            console.warn(`[AI Service] Model ${model} unavailable (${err.message}). Trying fallback...`);
+            console.warn(`[AI Service] Model ${model} unavailable after ${Date.now() - startedAt}ms (${err.message}). Trying fallback...`);
         }
     }
     throw lastError;
@@ -199,7 +202,7 @@ const findSimilarEvents = async (queryText, events, limit = 5) => {
 /**
  * Generates a RAG response for the Campus Event Concierge
  */
-const generateRAGResponse = async (userQuery, relevantEvents, chatHistory = []) => {
+const generateRAGResponse = async (userQuery, relevantEvents, chatHistory = [], colleges = []) => {
     const ai = getAIClient();
     if (!ai) {
         // Fallback response when GEMINI_API_KEY is not set
@@ -234,17 +237,26 @@ Visibility: ${e.visibility}`;
         })
         .join('\n\n');
 
+    // Prepare retrieved colleges context (public fields only)
+    const collegesContext = Array.isArray(colleges) && colleges.length > 0
+        ? colleges.map((c) => `- ${c.name} (${c.domain}, ${c.verifiedStatus})`).join('\n')
+        : 'No registered colleges found.';
+
     const systemPrompt = `You are Eventro AI, an energetic, friendly campus event concierge for the Eventro platform.
-Your job is to assist students in discovering events, answering their questions regarding event dates, rules, fees, and recommending the most suitable events.
+Your job is to assist students in discovering events, listing registered colleges on the platform, answering their questions regarding event dates, rules, fees, and recommending the most suitable events.
 
 Rules:
-1. Base your factual answers STRICTLY on the retrieved events context provided below.
-2. If the user asks about an event topic not found in the context, politely let them know no matching campus events are currently scheduled and suggest related categories.
-3. Be conversational, enthusiastic, and concise. Use bullet points or bold text where appropriate.
-4. When recommending events, mention their exact title and whether they are Free or paid.
-5. IMPORTANT: At the very end of your response, output a tag listing ONLY the IDs of events you recommended in your message:
+1. Base your factual answers STRICTLY on the retrieved colleges and events context provided below.
+2. If the user asks about colleges, list all registered colleges from the Colleges Context below.
+3. If the user asks about an event topic not found in the context, politely let them know no matching campus events are currently scheduled and suggest related categories.
+4. Be conversational, enthusiastic, and concise. Use bullet points or bold text where appropriate.
+5. When recommending events, mention their exact title and whether they are Free or paid.
+6. IMPORTANT: At the very end of your response, output a tag listing ONLY the IDs of events you recommended in your message:
    <!-- RECOMMENDED_IDS: ["id1", "id2"] -->
    If no events from the context were recommended, output: <!-- RECOMMENDED_IDS: [] -->
+
+Registered Colleges Context:
+${collegesContext}
 
 Retrieved Campus Events Context:
 ${eventsContext || 'No current events in context.'}`;

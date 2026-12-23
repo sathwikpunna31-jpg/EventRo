@@ -1,4 +1,5 @@
 const Event = require('../models/eventModel');
+const College = require('../models/collegeModel');
 const {
     parsePosterImage,
     findSimilarEvents,
@@ -67,14 +68,17 @@ const chatConcierge = async (req, res) => {
             query = { visibility: 'public' };
         }
 
-        // Include embedding field in query results
-        const events = await Event.find(query).select('+embedding').lean();
+        // Include embedding field in query results and fetch public college list
+        const [events, colleges] = await Promise.all([
+            Event.find(query).select('+embedding').lean(),
+            College.find({}).select('name domain verifiedStatus -_id').lean(),
+        ]);
 
         // Retrieve the most relevant events via semantic similarity / lexical matching
         const relevantEvents = await findSimilarEvents(message, events, 4);
 
         // Generate grounded AI response
-        const ragResult = await generateRAGResponse(message, relevantEvents, history);
+        const ragResult = await generateRAGResponse(message, relevantEvents, history, colleges);
 
         res.status(200).json({
             success: true,

@@ -13,6 +13,7 @@ const createEvent = async (req, res) => {
     const { title, description, college, date, category, isFree, price } = req.body;
     const imageUrl = req.file ? req.file.path : req.body.imageUrl;
     try {
+        const isFreeBool = isFree === undefined ? true : (isFree === true || isFree === 'true');
         const event = new Event({
             title,
             description,
@@ -21,8 +22,8 @@ const createEvent = async (req, res) => {
             category,
             imageUrl,
             user: req.user._id,
-            isFree,
-            price: isFree ? 0 : price,
+            isFree: isFreeBool,
+            price: isFreeBool ? 0 : (Number(price) || 0),
             visibility: req.body.visibility || 'private', // Default to private
         });
         const createdEvent = await event.save();
@@ -191,8 +192,13 @@ const updateEvent = async (req, res) => {
         event.date = date || event.date;
         event.category = category || event.category;
         event.imageUrl = imageUrl || event.imageUrl;
-        event.isFree = isFree ?? event.isFree;
-        event.price = isFree ? 0 : price || event.price;
+        if (isFree !== undefined) {
+            const isFreeBool = isFree === true || isFree === 'true';
+            event.isFree = isFreeBool;
+            event.price = isFreeBool ? 0 : (price !== undefined ? Number(price) || 0 : event.price);
+        } else if (price !== undefined) {
+            event.price = Number(price) || 0;
+        }
         event.visibility = req.body.visibility || event.visibility;
 
         const updatedEvent = await event.save();

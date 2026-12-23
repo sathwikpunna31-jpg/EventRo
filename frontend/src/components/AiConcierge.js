@@ -28,6 +28,16 @@ const INITIAL_MESSAGE = {
   matchedEvents: [],
 };
 
+const renderFormattedText = (text) => {
+  if (!text) return null;
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+};
+
 const AiConcierge = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState(() => {
@@ -207,7 +217,7 @@ const AiConcierge = () => {
                 )}
                 <div className="ai-bubble-wrap">
                   <div className={`ai-message-bubble ${msg.sender}`}>
-                    <p style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>
+                    <p style={{ whiteSpace: 'pre-line' }}>{renderFormattedText(msg.text)}</p>
                   </div>
 
                   {/* Render interactive Event Cards if matched */}
