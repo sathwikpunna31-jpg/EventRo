@@ -1,0 +1,39 @@
+
+services:
+  backend:
+    image: eventro-backend:${IMAGE_TAG:-local}
+    container_name: eventro-local-backend
+    restart: unless-stopped
+    env_file:
+      - ${BACKEND_ENV_FILE:?BACKEND_ENV_FILE is required}
+    environment:
+      MONGO_URI: mongodb://mongodb:27017/eventro
+    expose:
+      - "5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  mongodb:
+    image: mongo:7.0
+    container_name: eventro-local-mongodb
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - eventro-local-mongo-data:/data/db
+
+  frontend:
+    image: eventro-frontend:${IMAGE_TAG:-local}
+    container_name: eventro-local-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:80"
+    depends_on:
+      - backend
+
+volumes:
+  eventro-local-mongo-data:
